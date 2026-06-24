@@ -4,13 +4,14 @@ import { WebView } from "react-native-webview";
 import { InlineVideoPlayer } from "@/components/feed/InlineVideoPlayer";
 import { LESSON_VIDEO_COMPLETE_RATIO } from "@/constants/learn";
 import { fetchLessonPlayback } from "@/services/lms.service";
+import { getAuthToken } from "@/utils/secureStorage";
+
+const LESSON_PLAYER_HEADER = "lesson";
 
 interface PrivateLessonPlayerProps {
   lessonId: string;
   title?: string;
   hasVideo?: boolean;
-  /** Used when the secure playback API is not deployed yet */
-  fallbackVideoUrl?: string;
   onWatchThresholdReached?: () => void;
   watchThresholdDisabled?: boolean;
 }
@@ -75,11 +76,13 @@ export function PrivateLessonPlayer({
   lessonId,
   title,
   hasVideo = true,
-  fallbackVideoUrl,
   onWatchThresholdReached,
   watchThresholdDisabled = false,
 }: PrivateLessonPlayerProps) {
   const [playbackUrl, setPlaybackUrl] = useState<string | null>(null);
+  const [playbackHeaders, setPlaybackHeaders] = useState<Record<string, string> | null>(
+    null
+  );
   const [embedUrl, setEmbedUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -101,16 +104,29 @@ export function PrivateLessonPlayer({
       setLoading(true);
       setError(null);
       setPlaybackUrl(null);
+      setPlaybackHeaders(null);
       setEmbedUrl(null);
 
       try {
-        const playback = await fetchLessonPlayback(lessonId, fallbackVideoUrl);
+        const playback = await fetchLessonPlayback(lessonId);
         if (cancelled) return;
 
         if (playback.playbackType === "youtube" && playback.embedUrl) {
           setEmbedUrl(playback.embedUrl);
-        } else if (playback.playbackUrl) {
+        } else if (
+          (playback.playbackType === "secure-stream" || playback.playbackType === "stream") &&
+          playback.playbackUrl
+        ) {
+          const token = await getAuthToken();
           setPlaybackUrl(playback.playbackUrl);
+          setPlaybackHeaders(
+            token
+              ? {
+                  Authorization: `Bearer ${token}`,
+                  "X-CorpTube-Player": LESSON_PLAYER_HEADER,
+                }
+              : null
+          );
         } else {
           throw new Error("Video unavailable");
         }
@@ -127,7 +143,7 @@ export function PrivateLessonPlayer({
     return () => {
       cancelled = true;
     };
-  }, [lessonId, hasVideo, fallbackVideoUrl]);
+  }, [lessonId, hasVideo]);
 
   function handleThresholdReached() {
     if (firedRef.current || watchThresholdDisabled || !onWatchThresholdReached) return;
@@ -182,10 +198,14 @@ export function PrivateLessonPlayer({
   }
 
   if (playbackUrl) {
+    const source = playbackHeaders
+      ? { uri: playbackUrl, headers: playbackHeaders }
+      : playbackUrl;
+
     return (
       <InlineVideoPlayer
         key={`${lessonId}-${playbackUrl}`}
-        uri={playbackUrl}
+        uri={source}
         height={220}
         allowsPictureInPicture={false}
         onWatchThresholdReached={handleThresholdReached}

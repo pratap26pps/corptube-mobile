@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { UploadOptionCard } from "@/components/uploads/UploadOptionCard";
+import { EventOrganizerAccessBar } from "@/components/uploads/EventOrganizerAccessBar";
 import {
   UPLOAD_HUB_ITEMS,
   UPLOAD_MONETIZATION_TIPS,
@@ -11,6 +12,9 @@ import {
 export default function UploadsHubScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+
+  const eventItem = UPLOAD_HUB_ITEMS.find((item) => item.id === "event");
+  const otherItems = UPLOAD_HUB_ITEMS.filter((item) => item.id !== "event");
 
   return (
     <ScrollView
@@ -22,7 +26,23 @@ export default function UploadsHubScreen() {
         Share videos, events, and posts — with full control over monetization and advertising
       </Text>
 
-      {UPLOAD_HUB_ITEMS.map((item) => (
+      {eventItem ? (
+        <View className="mb-4">
+          <UploadOptionCard
+            icon={eventItem.icon}
+            label={eventItem.label}
+            description={eventItem.description}
+            fields={eventItem.fields}
+            onPress={() => router.push(eventItem.route as never)}
+          />
+          <Text className="text-xs text-slate-400 mt-2 mb-3 leading-5 px-1">
+            Submit a proposal first — admin approval publishes your event live.
+          </Text>
+          <EventOrganizerAccessBar />
+        </View>
+      ) : null}
+
+      {otherItems.map((item) => (
         <UploadOptionCard
           key={item.id}
           icon={item.icon}

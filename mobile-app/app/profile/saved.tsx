@@ -7,12 +7,17 @@ import {
   ActivityIndicator,
   RefreshControl,
   ScrollView,
+  Alert,
 } from "react-native";
 import { Image } from "expo-image";
 import { Stack, useRouter, useFocusEffect } from "expo-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
 import { fetchSavedItems } from "@/services/saved.service";
+import { toggleSave } from "@/services/interactions.service";
+import { toggleSkillSave } from "@/services/skills.service";
+import { toggleProjectSave } from "@/services/projects.service";
+import { useAuth } from "@/hooks/useAuth";
 import { PROFILE_QUERY_KEYS } from "@/constants/profile";
 import type { FeedPost, Project, Skill } from "@/types/api";
 
@@ -58,6 +63,9 @@ function EmptyState({ message }: { message: string }) {
 
 export default function SavedScreen() {
   const router = useRouter();
+  const { user } = useAuth();
+  const userId = user?._id ?? user?.id;
+  const queryClient = useQueryClient();
   const [tab, setTab] = useState<SavedTab>("all");
 
   const { data, isLoading, refetch, isRefetching } = useQuery({
@@ -170,6 +178,25 @@ export default function SavedScreen() {
     return `No saved ${tab} yet.`;
   }, [tab]);
 
+  const handleUnsave = useCallback(
+    async (item: SavedListItem) => {
+      if (!userId) return;
+      try {
+        if (item.type === "posts" || item.type === "videos" || item.type === "events") {
+          await toggleSave(userId, item.id);
+        } else if (item.type === "skills") {
+          await toggleSkillSave(item.id, userId, "unsave");
+        } else if (item.type === "projects") {
+          await toggleProjectSave(item.id, userId, "unsave");
+        }
+        queryClient.invalidateQueries({ queryKey: PROFILE_QUERY_KEYS.saved() });
+      } catch {
+        Alert.alert("Error", "Could not remove saved item.");
+      }
+    },
+    [userId, queryClient]
+  );
+
   return (
     <>
       <Stack.Screen options={{ title: "Saved", headerShown: true }} />
@@ -256,47 +283,51 @@ export default function SavedScreen() {
             }
             ListEmptyComponent={<EmptyState message={emptyMessage} />}
             renderItem={({ item }) => (
-              <Pressable
-                onPress={() => router.push(item.route as never)}
-                className="flex-row items-center bg-white dark:bg-slate-800 rounded-2xl p-3 mb-3 border border-slate-100 dark:border-slate-700 active:opacity-90"
-              >
-                {item.imageUrl ? (
-                  <Image
-                    source={{ uri: item.imageUrl }}
-                    style={{ width: 64, height: 64, borderRadius: 12 }}
-                    contentFit="cover"
-                  />
-                ) : (
-                  <View className="w-16 h-16 rounded-xl bg-slate-100 dark:bg-slate-700 items-center justify-center">
-                    <Ionicons name="bookmark-outline" size={24} color="#94A3B8" />
-                  </View>
-                )}
-                <View className="ml-3 flex-1">
-                  <View
-                    className="self-start px-2 py-0.5 rounded-md mb-1"
-                    style={{ backgroundColor: `${TYPE_COLORS[item.typeLabel] || "#0A66C2"}18` }}
-                  >
-                    <Text
-                      className="text-[10px] font-bold uppercase"
-                      style={{ color: TYPE_COLORS[item.typeLabel] || "#0A66C2" }}
+              <View className="flex-row items-center bg-white dark:bg-slate-800 rounded-2xl p-3 mb-3 border border-slate-100 dark:border-slate-700">
+                <Pressable
+                  onPress={() => router.push(item.route as never)}
+                  className="flex-row items-center flex-1 active:opacity-90"
+                >
+                  {item.imageUrl ? (
+                    <Image
+                      source={{ uri: item.imageUrl }}
+                      style={{ width: 64, height: 64, borderRadius: 12 }}
+                      contentFit="cover"
+                    />
+                  ) : (
+                    <View className="w-16 h-16 rounded-xl bg-slate-100 dark:bg-slate-700 items-center justify-center">
+                      <Ionicons name="bookmark-outline" size={24} color="#94A3B8" />
+                    </View>
+                  )}
+                  <View className="ml-3 flex-1">
+                    <View
+                      className="self-start px-2 py-0.5 rounded-md mb-1"
+                      style={{ backgroundColor: `${TYPE_COLORS[item.typeLabel] || "#0A66C2"}18` }}
                     >
-                      {item.typeLabel}
+                      <Text
+                        className="text-[10px] font-bold uppercase"
+                        style={{ color: TYPE_COLORS[item.typeLabel] || "#0A66C2" }}
+                      >
+                        {item.typeLabel}
+                      </Text>
+                    </View>
+                    <Text
+                      className="font-semibold text-slate-900 dark:text-white"
+                      numberOfLines={2}
+                    >
+                      {item.title}
                     </Text>
+                    {item.subtitle ? (
+                      <Text className="text-xs text-slate-400 mt-0.5" numberOfLines={1}>
+                        {item.subtitle}
+                      </Text>
+                    ) : null}
                   </View>
-                  <Text
-                    className="font-semibold text-slate-900 dark:text-white"
-                    numberOfLines={2}
-                  >
-                    {item.title}
-                  </Text>
-                  {item.subtitle ? (
-                    <Text className="text-xs text-slate-400 mt-0.5" numberOfLines={1}>
-                      {item.subtitle}
-                    </Text>
-                  ) : null}
-                </View>
-                <Ionicons name="chevron-forward" size={18} color="#CBD5E1" />
-              </Pressable>
+                </Pressable>
+                <Pressable onPress={() => handleUnsave(item)} hitSlop={8} className="px-2 py-1">
+                  <Text className="text-xs font-semibold text-red-500">Unsave</Text>
+                </Pressable>
+              </View>
             )}
           />
         )}

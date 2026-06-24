@@ -13,4 +13,5 @@ export const NOTIFICATION_TYPE_COLORS: Record<string, string> = {
   text: "#64748B",
   monetization: "#0A66C2",
   payout: "#0A66C2",
+  live: "#EF4444",
 };

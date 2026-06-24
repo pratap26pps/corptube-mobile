@@ -18,6 +18,7 @@ import { StatCard } from "@/components/profile/StatCard";
 import { ActivityMiniChart } from "@/components/profile/ActivityMiniChart";
 import { ProfileMenuItem } from "@/components/profile/ProfileMenuItem";
 import { UserListModal } from "@/components/profile/UserListModal";
+import { ProfilePhotoModal } from "@/components/profile/ProfilePhotoModal";
 import { fetchUserById, fetchAllUsers } from "@/services/profile.service";
 import { fetchActivitySummary } from "@/services/activity.service";
 import { PROFILE_QUERY_KEYS } from "@/constants/profile";
@@ -30,6 +31,7 @@ export default function ProfileScreen() {
   const userId = authUser?._id ?? authUser?.id;
   const [showSupporting, setShowSupporting] = useState(false);
   const [showSupporters, setShowSupporters] = useState(false);
+  const [showPhotoModal, setShowPhotoModal] = useState(false);
 
   const profileQuery = useQuery({
     queryKey: PROFILE_QUERY_KEYS.user(userId ?? ""),
@@ -92,11 +94,16 @@ export default function ProfileScreen() {
       <View className="bg-brand-500" style={{ height: 112 + insets.top, paddingTop: insets.top }} />
       <View className="px-4 -mt-14">
         <View className="items-center">
-          <Avatar
-            uri={profile?.profilePhoto}
-            name={profile?.fullName}
-            size={96}
-          />
+          <Pressable
+            onPress={() => setShowPhotoModal(true)}
+            accessibilityLabel={`View ${profile?.fullName ?? "profile"} photo`}
+          >
+            <Avatar
+              uri={profile?.profilePhoto}
+              name={profile?.fullName}
+              size={96}
+            />
+          </Pressable>
           <Text className="text-2xl font-bold text-slate-900 dark:text-white mt-3">
             {profile?.fullName}
           </Text>
@@ -245,6 +252,12 @@ export default function ProfileScreen() {
           setShowSupporters(false);
           router.push(`/network/user/${u._id}`);
         }}
+      />
+      <ProfilePhotoModal
+        visible={showPhotoModal}
+        uri={profile?.profilePhoto}
+        name={profile?.fullName}
+        onClose={() => setShowPhotoModal(false)}
       />
     </ScrollView>
   );

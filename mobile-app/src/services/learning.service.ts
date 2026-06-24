@@ -189,6 +189,32 @@ export async function fetchPracticeQuiz(courseId: string) {
   return data.data;
 }
 
+export async function submitPracticeQuiz(
+  courseId: string,
+  answers: { questionId: string; selectedIndex: number }[]
+) {
+  const { data } = await apiClient.post<
+    ApiSuccess<{
+      score: number;
+      maxScore: number;
+      percent: number;
+      xpEarned: number;
+      passed: boolean;
+      review: Array<{
+        questionId: string;
+        question: string;
+        correct: boolean;
+        lessonTitle?: string;
+        options?: string[];
+        correctIndex?: number;
+        selectedIndex?: number;
+      }>;
+    }>
+  >(API_ENDPOINTS.learning.practice, { courseId, answers });
+  if (!data.success) throw new Error("Failed to submit quiz");
+  return data.data;
+}
+
 export async function aiStudyPlan(courseId: string) {
   const { data } = await apiClient.post<ApiSuccess<unknown>>(
     API_ENDPOINTS.learning.ai,

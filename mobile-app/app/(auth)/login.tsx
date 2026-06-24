@@ -16,6 +16,7 @@ import {
   flattenZodErrors,
   loginSchema,
 } from "@/lib/validation/auth";
+import { GoogleSignInBoundary } from "@/components/auth/GoogleSignInBoundary";
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -85,6 +86,8 @@ export default function LoginScreen() {
         loading={isLoading}
         size="lg"
       />
+
+      <GoogleSignInBoundary disabled={isLoading} />
 
       <Button
         title="Create account"

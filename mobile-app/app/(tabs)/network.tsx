@@ -3,7 +3,6 @@ import {
   View,
   Text,
   FlatList,
-  ScrollView,
   TextInput,
   Pressable,
   ActivityIndicator,
@@ -22,6 +21,7 @@ import { CHAT_QUERY_KEYS } from "@/constants/chat";
 import { PROFILE_QUERY_KEYS } from "@/constants/profile";
 import { ACCOUNT_TYPES } from "@/constants";
 import { TabScreenWrapper } from "@/components/navigation/TabScreenWrapper";
+import { CategoryFilterBar } from "@/components/network/CategoryFilterBar";
 import type { ProfileUser } from "@/types/profile";
 
 type NetworkView = "messages" | "people";
@@ -29,12 +29,12 @@ type NetworkView = "messages" | "people";
 const GROUP_TYPE_OPTIONS = [
   { key: "INVESTOR", label: "Investor", accountType: ACCOUNT_TYPES.INVESTOR },
   { key: "ENTREPRENEUR", label: "Entrepreneur", accountType: ACCOUNT_TYPES.ENTREPRENEUR },
-  { key: "BUSINESSMAN", label: "Businessman", accountType: ACCOUNT_TYPES.BUSINESSMAN },
+  { key: "BUSINESSMAN", label: "Business", accountType: ACCOUNT_TYPES.BUSINESSMAN },
   { key: "USER", label: "User", accountType: ACCOUNT_TYPES.USER },
 ] as const;
 
 const BROWSE_FILTERS = [
-  { id: "all", label: "All Users" },
+  { id: "all", label: "All" },
   ...GROUP_TYPE_OPTIONS.map((item) => ({
     id: item.accountType,
     label: item.label,
@@ -284,76 +284,25 @@ export default function NetworkScreen() {
           </View>
 
           {groupMode ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ paddingHorizontal: 16, gap: 8, marginBottom: 8 }}
-            >
-              {GROUP_TYPE_OPTIONS.map((item) => {
-                const selected = selectedTypes.includes(item.key);
-                return (
-                  <Pressable
-                    key={item.key}
-                    onPress={() => handleToggleType(item.key, item.accountType)}
-                    className={`px-3 py-2 rounded-full border flex-row items-center gap-2 ${
-                      selected
-                        ? "bg-brand-500 border-brand-500"
-                        : "bg-white dark:bg-slate-800 border-slate-200"
-                    }`}
-                  >
-                    <View
-                      className={`w-4 h-4 rounded border items-center justify-center ${
-                        selected
-                          ? "bg-white border-white"
-                          : "border-slate-300 dark:border-slate-500"
-                      }`}
-                    >
-                      {selected ? (
-                        <Ionicons name="checkmark" size={10} color="#0A66C2" />
-                      ) : null}
-                    </View>
-                    <Text
-                      className={`text-xs font-medium ${
-                        selected ? "text-white" : "text-slate-600 dark:text-slate-300"
-                      }`}
-                    >
-                      {item.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
+            <CategoryFilterBar
+              showCheckbox
+              options={GROUP_TYPE_OPTIONS.map((item) => ({
+                id: item.key,
+                label: item.label,
+              }))}
+              selectedKeys={selectedTypes}
+              onToggleKey={(key) => {
+                const item = GROUP_TYPE_OPTIONS.find((opt) => opt.key === key);
+                if (item) handleToggleType(item.key, item.accountType);
+              }}
+            />
           ) : null}
 
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: 16, gap: 8, marginBottom: 8 }}
-          >
-            {BROWSE_FILTERS.map((item) => (
-              <Pressable
-                key={item.id}
-                onPress={() =>
-                  setAccountFilter(item.id === "all" ? undefined : item.id)
-                }
-                className={`px-3 py-1.5 rounded-full border ${
-                  (item.id === "all" && !accountFilter) || accountFilter === item.id
-                    ? "bg-brand-500 border-brand-500"
-                    : "bg-white dark:bg-slate-800 border-slate-200"
-                }`}
-              >
-                <Text
-                  className={`text-xs font-medium ${
-                    (item.id === "all" && !accountFilter) || accountFilter === item.id
-                      ? "text-white"
-                      : "text-slate-600"
-                  }`}
-                >
-                  {item.label}
-                </Text>
-              </Pressable>
-            ))}
-          </ScrollView>
+          <CategoryFilterBar
+            options={BROWSE_FILTERS}
+            selectedId={accountFilter}
+            onSelect={setAccountFilter}
+          />
         </>
       ) : null}
 

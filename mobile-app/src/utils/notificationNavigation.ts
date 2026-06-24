@@ -18,8 +18,14 @@ export function mapNotificationLinkToRoute(link?: string): string | null {
   const skill = path.match(/^\/Skills\/([^/]+)/i);
   if (skill) return `/learn/skill/${skill[1]}`;
 
-  const course = path.match(/^\/courses\/([^/]+)/);
-  if (course) return `/learn/course/${course[1]}`;
+  const course = path.match(/^\/courses\/([^/]+)\/learn/);
+  if (course) {
+    const tab = link.includes("tab=live") ? "?tab=live" : "";
+    return `/learn/course/${course[1]}${tab}`;
+  }
+
+  const courseSlug = path.match(/^\/courses\/([^/]+)/);
+  if (courseSlug) return `/learn/course/${courseSlug[1]}`;
 
   const event = path.match(/^\/events\/([^/]+)/);
   if (event && event[1] !== "checkin" && event[1] !== "scan") {

@@ -29,3 +29,16 @@ export async function fetchProjects(
     },
   };
 }
+
+export async function toggleProjectSave(
+  projectId: string,
+  userId: string,
+  action: "save" | "unsave"
+) {
+  const { data } = await apiClient.post<{ success: boolean; projects?: Project }>(
+    API_ENDPOINTS.projects.detail(projectId),
+    { action, userId }
+  );
+  if (!data.success) throw new Error(`Could not ${action} project`);
+  return data.projects;
+}

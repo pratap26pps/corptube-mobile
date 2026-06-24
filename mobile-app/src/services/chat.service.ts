@@ -20,10 +20,20 @@ export async function fetchChatMessages(partnerId: string): Promise<ChatMessage[
   return data.messages ?? [];
 }
 
+export async function clearChatMessages(partnerId: string) {
+  const { data } = await apiClient.delete<{ success: boolean; deletedCount?: number }>(
+    API_ENDPOINTS.chat.clear(partnerId)
+  );
+  if (!data.success) throw new Error("Failed to clear chat");
+  return data;
+}
+
 export async function sendChatMessageRest(payload: {
   to: string;
   text: string;
   conversationId?: string;
+  media?: string;
+  mediaType?: string;
 }) {
   const { data } = await apiClient.post<{
     success: boolean;
@@ -84,4 +94,17 @@ export async function deleteGroupChat(conversationId: string): Promise<void> {
     message?: string;
   }>(API_ENDPOINTS.chat.group(conversationId));
   if (!data.success) throw new Error(data.message || "Failed to delete group");
+}
+
+export async function leaveGroupChat(conversationId: string): Promise<{
+  dissolved: boolean;
+  message?: string;
+}> {
+  const { data } = await apiClient.post<{
+    success: boolean;
+    dissolved?: boolean;
+    message?: string;
+  }>(API_ENDPOINTS.chat.leaveGroup(conversationId));
+  if (!data.success) throw new Error(data.message || "Failed to leave group");
+  return { dissolved: !!data.dissolved, message: data.message };
 }

@@ -38,6 +38,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   },
   plugins: [
     "expo-router",
+    "expo-web-browser",
     "expo-asset",
     "expo-secure-store",
     "expo-video",
@@ -75,6 +76,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
     apiUrl: process.env.EXPO_PUBLIC_API_URL,
     socketUrl: process.env.EXPO_PUBLIC_SOCKET_URL,
+    googleWebClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
   },
 };
 };

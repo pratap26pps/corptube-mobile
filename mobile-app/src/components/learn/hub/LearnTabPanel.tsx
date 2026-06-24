@@ -91,7 +91,6 @@ export function LearnTabPanel({
               lessonId={activeLesson._id}
               title={activeLesson.title}
               hasVideo
-              fallbackVideoUrl={activeLesson.videoUrl}
               onWatchThresholdReached={tryAutoComplete}
               watchThresholdDisabled={isPreviewMode || isLessonCompleted || completing}
             />

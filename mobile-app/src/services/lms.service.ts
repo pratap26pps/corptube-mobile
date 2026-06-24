@@ -82,36 +82,12 @@ export async function askLessonTutor(payload: {
 }
 
 export type LessonPlayback = {
-  playbackType: "stream" | "youtube";
+  playbackType: "secure-stream" | "stream" | "youtube";
+  lessonId?: string;
   playbackUrl?: string;
   embedUrl?: string;
   expiresIn?: number;
 };
-
-function isYoutubeUrl(url = "") {
-  return /youtube\.com|youtu\.be/i.test(url);
-}
-
-function toYoutubeEmbedUrl(url = "") {
-  if (!url) return "";
-  if (url.includes("embed/")) return url.split("?")[0];
-  const watchMatch = url.match(/[?&]v=([^&]+)/);
-  if (watchMatch) return `https://www.youtube.com/embed/${watchMatch[1]}`;
-  const shortMatch = url.match(/youtu\.be\/([^?&]+)/);
-  if (shortMatch) return `https://www.youtube.com/embed/${shortMatch[1]}`;
-  return url;
-}
-
-export function resolveDirectVideoPlayback(videoUrl: string): LessonPlayback {
-  const source = videoUrl.trim();
-  if (!source) throw new Error("Video unavailable");
-
-  if (isYoutubeUrl(source)) {
-    return { playbackType: "youtube", embedUrl: toYoutubeEmbedUrl(source) };
-  }
-
-  return { playbackType: "stream", playbackUrl: source };
-}
 
 async function fetchLessonPlaybackViaPost(lessonId: string) {
   const { data } = await apiClient.post<ApiSuccess<LessonPlayback>>(
@@ -121,13 +97,27 @@ async function fetchLessonPlaybackViaPost(lessonId: string) {
   if (!data.success || !data.data) {
     throw new Error(data.message ?? "Cannot load lesson video");
   }
-  return data.data;
+  return resolvePlaybackUrl(data.data);
 }
 
-export async function fetchLessonPlayback(
-  lessonId: string,
-  fallbackVideoUrl?: string
-) {
+function resolvePlaybackUrl(playback: LessonPlayback): LessonPlayback {
+  const base = String(apiClient.defaults.baseURL || "").replace(/\/+$/, "");
+
+  if (playback.playbackType === "secure-stream" && playback.lessonId) {
+    return {
+      ...playback,
+      playbackUrl: `${base}/api/lms/lessons/${playback.lessonId}/stream`,
+    };
+  }
+
+  if (playback.playbackType === "stream" && playback.playbackUrl?.startsWith("/")) {
+    return { ...playback, playbackUrl: `${base}${playback.playbackUrl}` };
+  }
+
+  return playback;
+}
+
+export async function fetchLessonPlayback(lessonId: string) {
   try {
     const { data } = await apiClient.get<ApiSuccess<LessonPlayback>>(
       API_ENDPOINTS.lms.lessonVideo(lessonId)
@@ -135,16 +125,9 @@ export async function fetchLessonPlayback(
     if (!data.success || !data.data) {
       throw new Error(data.message ?? "Cannot load lesson video");
     }
-    return data.data;
+    return resolvePlaybackUrl(data.data);
   } catch (primaryErr) {
-    try {
-      return await fetchLessonPlaybackViaPost(lessonId);
-    } catch {
-      if (fallbackVideoUrl?.trim()) {
-        return resolveDirectVideoPlayback(fallbackVideoUrl);
-      }
-      throw primaryErr;
-    }
+    return fetchLessonPlaybackViaPost(lessonId);
   }
 }
 

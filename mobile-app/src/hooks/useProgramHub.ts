@@ -21,9 +21,11 @@ import {
 import type { Lesson, CourseProgram } from "@/types/learn";
 import type { HubTabId } from "@/constants/learn";
 import { findFirstPreviewLesson } from "@/constants/learn";
+import { useAuth } from "@/hooks/useAuth";
 
 export function useProgramHub(slug: string) {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<HubTabId>("learn");
   const [activeLesson, setActiveLesson] = useState<Lesson | null>(null);
 
@@ -35,29 +37,37 @@ export function useProgramHub(slug: string) {
 
   const program = programQuery.data;
   const isEnrolled = Boolean(program?.enrollment);
+  const isInstructor = Boolean(
+    program?.isInstructor ||
+      (user &&
+        program?.instructorId &&
+        String(program.instructorId._id ?? program.instructorId) ===
+          String(user._id ?? user.id))
+  );
+  const canUseHub = isEnrolled || isInstructor;
 
   const hubQuery = useQuery({
     queryKey: LEARN_QUERY_KEYS.hub(slug),
     queryFn: () => fetchStudentHub(slug),
-    enabled: !!slug && isEnrolled,
+    enabled: !!slug && canUseHub,
   });
 
   const doubtsQuery = useQuery({
     queryKey: [...LEARN_QUERY_KEYS.hub(slug), "doubts"],
     queryFn: () => fetchDoubts({ courseId: program!._id }),
-    enabled: !!program?._id && isEnrolled && activeTab === "doubts",
+    enabled: !!program?._id && canUseHub && activeTab === "doubts",
   });
 
   const assignmentsQuery = useQuery({
     queryKey: [...LEARN_QUERY_KEYS.hub(slug), "assignments"],
     queryFn: () => fetchAssignments(program!._id),
-    enabled: !!program?._id && isEnrolled && activeTab === "assignments",
+    enabled: !!program?._id && canUseHub && activeTab === "assignments",
   });
 
   const discussionsQuery = useQuery({
     queryKey: [...LEARN_QUERY_KEYS.hub(slug), "discussions"],
     queryFn: () => fetchDiscussions(program!._id),
-    enabled: !!program?._id && isEnrolled && activeTab === "community",
+    enabled: !!program?._id && canUseHub && activeTab === "community",
   });
 
   useEffect(() => {
@@ -148,6 +158,8 @@ export function useProgramHub(slug: string) {
     activeLesson,
     setActiveLesson,
     isEnrolled,
+    isInstructor,
+    canUseHub,
     isLoading: programQuery.isLoading,
     error: programQuery.error,
     refetch: programQuery.refetch,
@@ -161,7 +173,7 @@ export function useProgramHub(slug: string) {
     doubts: doubtsQuery.data ?? hubQuery.data?.doubts ?? [],
     assignments: assignmentsQuery.data ?? hubQuery.data?.assignments ?? [],
     discussions: discussionsQuery.data ?? hubQuery.data?.discussions ?? [],
-    liveClasses: hubQuery.data?.liveClasses ?? [],
+    liveClasses: hubQuery.data?.liveClasses ?? program?.liveClasses ?? [],
     gamification: hubQuery.data?.gamification,
     doubtsLoading: doubtsQuery.isLoading,
   };

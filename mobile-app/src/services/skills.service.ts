@@ -94,3 +94,12 @@ export async function fetchSkills(
     },
   };
 }
+
+export async function toggleSkillSave(skillId: string, userId: string, action: "save" | "unsave") {
+  const { data } = await apiClient.post<{ success: boolean; skill?: Skill }>(
+    API_ENDPOINTS.skills.detail(skillId),
+    { action, userId }
+  );
+  if (!data.success) throw new Error(`Could not ${action} skill`);
+  return data.skill;
+}

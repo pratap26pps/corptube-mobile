@@ -3,7 +3,7 @@ import { Image } from "expo-image";
 import { useLocalSearchParams, Stack, useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
-import { fetchSkillById } from "@/services/skills.service";
+import { fetchSkillById, toggleSkillSave } from "@/services/skills.service";
 import { getCourseSlugForSkill, fetchProgram } from "@/services/learning.service";
 import { enrollInCourse } from "@/services/lms.service";
 import { confirmSkillPayment } from "@/services/payments.service";
@@ -17,7 +17,7 @@ import { InstructorBadge } from "@/components/learn/InstructorBadge";
 import { SkillReviewsSection } from "@/components/learn/SkillReviewsSection";
 import { useAuth } from "@/hooks/useAuth";
 import { useRazorpay } from "@/hooks/useRazorpay";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import type { SkillBooking } from "@/types/payments";
 
 function getSkillPrice(skill: { price?: string }) {
@@ -58,8 +58,21 @@ export default function SkillDetailScreen() {
   });
 
   const isEnrolled = Boolean(program?.enrollment);
+  const isOwner = Boolean(
+    user &&
+      skill?.user?._id &&
+      String(skill.user._id) === String(user._id ?? user.id)
+  );
   const price = skill ? getSkillPrice(skill) : 0;
   const isFree = price === 0;
+  const [isSaved, setIsSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!skill || !user) return;
+    const uid = user._id ?? user.id;
+    setIsSaved((skill.savedBy ?? []).some((id) => String(id) === String(uid)));
+  }, [skill, user]);
 
   async function handleStartLearning() {
     if (!skill || !courseSlug) return;
@@ -236,24 +249,50 @@ export default function SkillDetailScreen() {
         <View className="px-4 py-4 border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
           <View className="flex-row items-center justify-between mb-3">
             <Text className="text-2xl font-bold text-slate-900 dark:text-white">
-              {isFree ? "Free" : `₹${price}`}
+              {isOwner ? "Your skill" : isFree ? "Free" : `₹${price}`}
             </Text>
+            {user && !isOwner ? (
+              <Pressable
+                onPress={async () => {
+                  const uid = user._id ?? user.id;
+                  if (!uid) return;
+                  setSaving(true);
+                  try {
+                    await toggleSkillSave(skill._id, uid, isSaved ? "unsave" : "save");
+                    setIsSaved(!isSaved);
+                  } finally {
+                    setSaving(false);
+                  }
+                }}
+                className="flex-row items-center gap-1"
+              >
+                <Ionicons
+                  name={isSaved ? "bookmark" : "bookmark-outline"}
+                  size={22}
+                  color="#0A66C2"
+                />
+                <Text className="text-sm text-brand-500 font-medium">
+                  {isSaved ? "Unsave" : "Save"}
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
           <Button
             title={
               enrolling
                 ? "Processing..."
-                : isEnrolled
+                : isOwner || isEnrolled
                   ? "Continue learning"
                   : isFree
                     ? "Start Learning"
                     : `Buy & Enroll · ₹${price}`
             }
             onPress={() => {
-              if (isEnrolled && courseSlug) {
+              if ((isOwner || isEnrolled) && courseSlug) {
                 router.push(`/learn/course/${courseSlug}`);
                 return;
               }
+              if (isOwner) return;
               handleStartLearning();
             }}
             loading={enrolling}

@@ -40,6 +40,7 @@ export const API_ENDPOINTS = {
     updatePassword: "/api/auth/updatepassword",
     deleteAccount: "/api/auth/delete-account",
     googleAuth: "/api/auth/googleauthcreation",
+    googleMobile: "/api/auth/google/mobile",
   },
   feed: {
     posts: "/api/uploads/getpost",
@@ -68,6 +69,7 @@ export const API_ENDPOINTS = {
     list: "/api/events",
     tickets: "/api/events/tickets",
     checkin: "/api/events/checkin",
+    organizer: "/api/events/organizer",
   },
   lms: {
     courses: "/api/lms/courses",
@@ -89,10 +91,12 @@ export const API_ENDPOINTS = {
     ai: "/api/learning/ai",
     practice: "/api/learning/practice",
     certificates: "/api/learning/certificates",
+    instructor: "/api/learning/instructor",
   },
   chat: {
     send: "/api/messages/send",
     history: (partnerId: string) => `/api/messages/${partnerId}`,
+    clear: (partnerId: string) => `/api/messages/${partnerId}`,
     conversations: (userId: string) => `/api/conversations/${userId}`,
     createGroup: "/api/conversations/group",
     group: (conversationId: string) => `/api/conversations/group/${conversationId}`,
@@ -100,6 +104,8 @@ export const API_ENDPOINTS = {
       `/api/conversations/group/${conversationId}/members`,
     groupMessages: (conversationId: string) =>
       `/api/conversations/group/${conversationId}/messages`,
+    leaveGroup: (conversationId: string) =>
+      `/api/conversations/group/${conversationId}/leave`,
   },
   notifications: {
     list: "/api/notifications",

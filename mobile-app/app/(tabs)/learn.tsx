@@ -14,6 +14,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
 import { SkillCard } from "@/components/learn/SkillCard";
 import { StreakCard } from "@/components/learn/StreakCard";
+import { InstructorAccessBar } from "@/components/learn/InstructorAccessBar";
 import { LEARN_QUERY_KEYS, SKILL_CATEGORIES } from "@/constants/learn";
 import { fetchSkills } from "@/services/skills.service";
 import { fetchStudentDashboard } from "@/services/lms.service";
@@ -120,6 +121,7 @@ export default function LearnScreen() {
 
       {view === "explore" ? (
         <>
+          <InstructorAccessBar />
           <StreakCard
             streak={dashboardQuery.data?.streak}
             xp={dashboardQuery.data?.enrollments?.[0]?.enrollment?.progress ?? 0}

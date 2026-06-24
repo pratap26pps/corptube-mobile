@@ -9,20 +9,20 @@ export type UploadCategory = (typeof UPLOAD_CATEGORIES)[number];
 
 export const UPLOAD_HUB_ITEMS = [
   {
-    id: "video",
-    route: "/profile/uploads/video",
-    icon: "videocam-outline" as const,
-    label: "Upload Video",
-    description: "Share video content with your network",
-    fields: ["Title", "Description", "Category", "Monetization", "Ad settings"],
-  },
-  {
     id: "event",
     route: "/profile/uploads/event",
     icon: "calendar-outline" as const,
     label: "Upload Event",
     description: "Create and promote professional events",
     fields: ["Title", "Description", "Date & venue", "Ticket price", "Sponsorship"],
+  },
+  {
+    id: "video",
+    route: "/profile/uploads/video",
+    icon: "videocam-outline" as const,
+    label: "Upload Video",
+    description: "Share video content with your network",
+    fields: ["Title", "Description", "Category", "Monetization", "Ad settings"],
   },
   {
     id: "post",

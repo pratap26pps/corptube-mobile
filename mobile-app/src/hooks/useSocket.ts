@@ -15,7 +15,19 @@ export type SocketEvent =
     }
   | { type: "message-edited"; payload: ChatMessage; timestamp: number }
   | { type: "message-deleted"; payload: { messageId: string }; timestamp: number }
-  | { type: "new-notification"; payload: unknown; timestamp: number };
+  | { type: "new-notification"; payload: unknown; timestamp: number }
+  | {
+      type: "group-updated";
+      payload: {
+        conversationId: string;
+        type?: string;
+        userId?: string;
+        conversation?: unknown;
+      };
+      timestamp: number;
+    }
+  | { type: "group-left"; payload: { conversationId: string; dissolved?: boolean }; timestamp: number }
+  | { type: "group-dissolved"; payload: { conversationId: string }; timestamp: number };
 
 export function useSocket(enabled: boolean) {
   const [connected, setConnected] = useState(false);
@@ -67,6 +79,26 @@ export function useSocket(enabled: boolean) {
       });
       socket.on("new-notification", (payload: unknown) => {
         setEvents({ type: "new-notification", payload, timestamp: Date.now() });
+      });
+      socket.on(
+        "group-updated",
+        (payload: {
+          conversationId: string;
+          type?: string;
+          userId?: string;
+          conversation?: unknown;
+        }) => {
+          setEvents({ type: "group-updated", payload, timestamp: Date.now() });
+        }
+      );
+      socket.on(
+        "group-left",
+        (payload: { conversationId: string; dissolved?: boolean }) => {
+          setEvents({ type: "group-left", payload, timestamp: Date.now() });
+        }
+      );
+      socket.on("group-dissolved", (payload: { conversationId: string }) => {
+        setEvents({ type: "group-dissolved", payload, timestamp: Date.now() });
       });
     }
 

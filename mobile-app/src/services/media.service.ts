@@ -34,7 +34,8 @@ export async function uploadChatMedia(
 export async function uploadMediaFile(
   uri: string,
   mediaType: ChatMediaType,
-  folder: string
+  folder: string,
+  onProgress?: (percent: number) => void
 ): Promise<string> {
   const token = await getAuthToken();
   const ext = uri.split(".").pop()?.split("?")[0] ?? EXT_BY_TYPE[mediaType];
@@ -56,6 +57,11 @@ export async function uploadMediaFile(
         "Content-Type": "multipart/form-data",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
+      onUploadProgress: (event) => {
+        if (onProgress && event.total) {
+          onProgress(Math.round((event.loaded * 100) / event.total));
+        }
+      },
     }
   );
 
@@ -63,10 +69,46 @@ export async function uploadMediaFile(
   return data.url;
 }
 
-export async function uploadImage(uri: string, folder = "images"): Promise<string> {
-  return uploadMediaFile(uri, "image", folder);
+export async function uploadImage(
+  uri: string,
+  folder = "images",
+  onProgress?: (percent: number) => void
+): Promise<string> {
+  return uploadMediaFile(uri, "image", folder, onProgress);
 }
 
-export async function uploadVideo(uri: string, folder = "videos"): Promise<string> {
-  return uploadMediaFile(uri, "video", folder);
+export async function uploadVideo(
+  uri: string,
+  folder = "videos",
+  onProgress?: (percent: number) => void
+): Promise<string> {
+  return uploadMediaFile(uri, "video", folder, onProgress);
+}
+
+export async function uploadDocument(uri: string, folder = "instructor-docs"): Promise<string> {
+  const token = await getAuthToken();
+  const ext = uri.split(".").pop()?.split("?")[0] ?? "pdf";
+  const filename = `doc_${Date.now()}.${ext}`;
+  const formData = new FormData();
+
+  formData.append("file", {
+    uri,
+    name: filename,
+    type: ext === "pdf" ? "application/pdf" : "application/octet-stream",
+  } as unknown as Blob);
+  formData.append("folder", folder);
+
+  const { data } = await apiClient.post<{ success?: boolean; url?: string; message?: string }>(
+    API_ENDPOINTS.media.upload,
+    formData,
+    {
+      headers: {
+        "Content-Type": "multipart/form-data",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    }
+  );
+
+  if (!data.url) throw new Error(data.message ?? "Upload failed");
+  return data.url;
 }

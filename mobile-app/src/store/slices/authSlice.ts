@@ -1,7 +1,7 @@
 import { createSlice, createAsyncThunk, type PayloadAction } from "@reduxjs/toolkit";
 import * as authService from "@/services/auth.service";
 import type { AuthUser } from "@/types/api";
-import type { SignupPayload } from "@/types/auth";
+import type { GoogleSignupPayload, SignupPayload } from "@/types/auth";
 import { clearAuthToken } from "@/utils/secureStorage";
 
 interface AuthState {
@@ -139,6 +139,19 @@ export const logoutUser = createAsyncThunk(
   }
 );
 
+export const completeGoogleSignup = createAsyncThunk(
+  "auth/completeGoogleSignup",
+  async (payload: GoogleSignupPayload, { rejectWithValue }) => {
+    try {
+      return await authService.completeGoogleSignup(payload);
+    } catch (err) {
+      return rejectWithValue(
+        err instanceof Error ? err.message : "Google signup failed"
+      );
+    }
+  }
+);
+
 const authSlice = createSlice({
   name: "auth",
   initialState,
@@ -220,6 +233,13 @@ const authSlice = createSlice({
         state.isLoading = false;
       })
       .addCase(resetPassword.rejected, rejected)
+      .addCase(completeGoogleSignup.pending, pending)
+      .addCase(completeGoogleSignup.fulfilled, (state, action) => {
+        state.isLoading = false;
+        state.user = action.payload;
+        state.isAuthenticated = true;
+      })
+      .addCase(completeGoogleSignup.rejected, rejected)
       .addCase(logoutUser.fulfilled, (state) => {
         state.user = null;
         state.isAuthenticated = false;

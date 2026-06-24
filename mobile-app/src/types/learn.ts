@@ -53,6 +53,8 @@ export interface CourseProgram {
   reviewCount?: number;
   curriculum?: CourseSection[];
   enrollment?: Enrollment | null;
+  isInstructor?: boolean;
+  liveClasses?: LiveClass[];
   totalLessons?: number;
   totalEnrollments?: number;
 }

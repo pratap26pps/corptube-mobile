@@ -1,266 +1,171 @@
-import { useState, useMemo, useCallback } from "react";
 import {
   ScrollView,
-  KeyboardAvoidingView,
-  Platform,
-  Alert,
+  View,
+  Text,
+  Pressable,
+  Image,
+  ActivityIndicator,
 } from "react-native";
 import { useRouter } from "expo-router";
-import * as ImagePicker from "expo-image-picker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Input } from "@/components/ui/Input";
+import { useQuery } from "@tanstack/react-query";
+import { Ionicons } from "@expo/vector-icons";
 import { Button } from "@/components/ui/Button";
-import { AlertBanner } from "@/components/ui/AlertBanner";
-import { MediaPickButton } from "@/components/uploads/MediaPickButton";
-import { CategorySelect } from "@/components/uploads/CategorySelect";
-import { EventDateTimeField } from "@/components/uploads/EventDateTimeField";
-import { uploadImage } from "@/services/media.service";
-import { publishEvent } from "@/services/uploads.service";
-import { useAuth } from "@/hooks/useAuth";
-import { useFormDraft } from "@/hooks/useFormDraft";
-import { FORM_DRAFT_KEYS } from "@/constants/drafts";
-import { ModerationFeedbackPanel } from "@/components/moderation/ModerationFeedbackPanel";
-import { ModerationBlockedError, type ModerationFeedback } from "@/types/moderation";
-import type { UploadCategory } from "@/constants/uploads";
+import {
+  eventTypeLabel,
+  fetchEventOrganizerAccessStatus,
+  type EventOrganizerApplication,
+} from "@/services/eventOrganizer.service";
+
+function StatusPill({ status }: { status: string }) {
+  const colors =
+    status === "approved"
+      ? "bg-emerald-100 text-emerald-700"
+      : status === "rejected"
+        ? "bg-red-100 text-red-700"
+        : "bg-brand-50 text-brand-600";
+
+  return (
+    <View className={`px-2.5 py-1 rounded-full ${colors}`}>
+      <Text className="text-xs font-semibold capitalize">{status}</Text>
+    </View>
+  );
+}
+
+function ProposalCard({
+  app,
+  onEditResubmit,
+}: {
+  app: EventOrganizerApplication;
+  onEditResubmit: (app: EventOrganizerApplication) => void;
+}) {
+  const dateLabel = app.eventStartAt || app.proposedDate;
+
+  return (
+    <View
+      className={`mb-4 rounded-2xl border overflow-hidden bg-white dark:bg-slate-800 ${
+        app.status === "rejected"
+          ? "border-red-200 dark:border-red-900"
+          : "border-slate-200 dark:border-slate-700"
+      }`}
+    >
+      {app.thumbnailUrl ? (
+        <Image source={{ uri: app.thumbnailUrl }} className="w-full h-36" resizeMode="cover" />
+      ) : null}
+      <View className="p-4">
+        <View className="flex-row items-start justify-between gap-2 mb-2">
+          <View className="flex-1">
+            <Text className="font-semibold text-slate-900 dark:text-white">{app.title}</Text>
+            <Text className="text-sm text-slate-500">{eventTypeLabel(app.eventType)}</Text>
+          </View>
+          <StatusPill status={app.status} />
+        </View>
+
+        <Text className="text-sm text-slate-500 mb-2">
+          {app.ticketPrice && app.ticketPrice > 0 ? `₹${app.ticketPrice}` : "Free"} ·{" "}
+          {app.seatCapacity || 100} seats
+        </Text>
+
+        {dateLabel ? (
+          <Text className="text-xs text-slate-400 mb-1">
+            Event: {new Date(dateLabel).toLocaleString()}
+          </Text>
+        ) : null}
+        {app.proposedVenue ? (
+          <Text className="text-xs text-slate-400 mb-2">{app.proposedVenue}</Text>
+        ) : null}
+
+        {app.status === "pending" ? (
+          <Text className="text-sm text-brand-500">Waiting for admin approval</Text>
+        ) : null}
+
+        {app.status === "approved" ? (
+          <Text className="text-sm text-emerald-600">Your event is live for everyone.</Text>
+        ) : null}
+
+        {app.status === "rejected" ? (
+          <View className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-700">
+            {app.rejectionReason ? (
+              <Text className="text-sm text-red-500 mb-3">{app.rejectionReason}</Text>
+            ) : (
+              <Text className="text-sm text-red-500 mb-3">This proposal was rejected.</Text>
+            )}
+            <Pressable
+              onPress={() => onEditResubmit(app)}
+              className="flex-row items-center justify-center gap-2 py-2.5 rounded-xl bg-brand-500"
+            >
+              <Ionicons name="create-outline" size={16} color="#fff" />
+              <Text className="text-white font-semibold text-sm">Edit & resubmit</Text>
+            </Pressable>
+          </View>
+        ) : null}
+      </View>
+    </View>
+  );
+}
 
 export default function UploadEventScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { user } = useAuth();
 
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [address, setAddress] = useState("");
-  const [price, setPrice] = useState("");
-  const [seatCapacity, setSeatCapacity] = useState("100");
-  const [eventStartAt, setEventStartAt] = useState<Date | null>(null);
-  const [registrationDeadline, setRegistrationDeadline] = useState<Date | null>(null);
-  const [category, setCategory] = useState<UploadCategory | "">("");
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
-  const [uploading, setUploading] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [modFeedback, setModFeedback] = useState<ModerationFeedback | null>(null);
-
-  const draftData = useMemo(
-    () => ({
-      title,
-      description,
-      address,
-      price,
-      seatCapacity,
-      category,
-      imagePreview,
-      imageUrl,
-      eventStartAt: eventStartAt?.toISOString() ?? null,
-      registrationDeadline: registrationDeadline?.toISOString() ?? null,
-    }),
-    [
-      title,
-      description,
-      address,
-      price,
-      seatCapacity,
-      category,
-      imagePreview,
-      imageUrl,
-      eventStartAt,
-      registrationDeadline,
-    ]
-  );
-
-  const handleRestoreDraft = useCallback(
-    ({ data }: { data: Record<string, unknown>; step: number }) => {
-      if (typeof data.title === "string") setTitle(data.title);
-      if (typeof data.description === "string") setDescription(data.description);
-      if (typeof data.address === "string") setAddress(data.address);
-      if (typeof data.price === "string") setPrice(data.price);
-      if (data.price != null && typeof data.price !== "string") setPrice(String(data.price));
-      if (data.seatCapacity != null) setSeatCapacity(String(data.seatCapacity));
-      if (typeof data.category === "string") setCategory(data.category as UploadCategory);
-      if (typeof data.imagePreview === "string") setImagePreview(data.imagePreview);
-      if (typeof data.imageUrl === "string") setImageUrl(data.imageUrl);
-      if (typeof data.eventStartAt === "string") setEventStartAt(new Date(data.eventStartAt));
-      if (typeof data.registrationDeadline === "string") {
-        setRegistrationDeadline(new Date(data.registrationDeadline));
-      }
-    },
-    []
-  );
-
-  const { clearDraft } = useFormDraft({
-    formKey: FORM_DRAFT_KEYS.eventUpload,
-    data: draftData,
-    enabled: Boolean(user?.userId),
-    onRestore: handleRestoreDraft,
+  const statusQuery = useQuery({
+    queryKey: ["eventOrganizer", "status"],
+    queryFn: fetchEventOrganizerAccessStatus,
   });
 
-  async function pickImage() {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) {
-      Alert.alert("Permission needed", "Allow photo library access.");
-      return;
-    }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      quality: 0.85,
-    });
-    if (result.canceled || !result.assets[0]) return;
-
-    setImagePreview(result.assets[0].uri);
-    setUploading(true);
-    setError(null);
-    try {
-      const url = await uploadImage(result.assets[0].uri);
-      setImageUrl(url);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Image upload failed");
-      setImagePreview(null);
-    } finally {
-      setUploading(false);
-    }
+  if (statusQuery.isLoading) {
+    return (
+      <View className="flex-1 items-center justify-center bg-slate-50 dark:bg-brand-900">
+        <ActivityIndicator size="large" color="#0A66C2" />
+      </View>
+    );
   }
 
-  async function handlePublish() {
-    if (!user?.userId) {
-      Alert.alert("Login required", "Please sign in to upload.");
-      return;
-    }
-    if (!title.trim()) return setError("Title is required.");
-    if (!description.trim()) return setError("Description is required.");
-    if (!address.trim()) return setError("Venue address is required.");
-    if (price === "") return setError("Ticket price is required (use 0 for free).");
-    if (Number(price) < 0 || Number.isNaN(Number(price))) return setError("Invalid ticket price.");
-    if (!seatCapacity || Number(seatCapacity) < 1) return setError("Seat capacity must be at least 1.");
-    if (!eventStartAt) return setError("Event date & time is required.");
-    if (!registrationDeadline) return setError("Registration deadline is required.");
-    if (registrationDeadline.getTime() > eventStartAt.getTime()) {
-      return setError("Registration deadline must be on or before the event date.");
-    }
-    if (!imageUrl) return setError("Please upload an event image.");
-
-    setSubmitting(true);
-    setError(null);
-    setModFeedback(null);
-    try {
-      await publishEvent({
-        userId: user.userId,
-        title: title.trim(),
-        description: description.trim(),
-        imageUrl,
-        price: Number(price),
-        seatCapacity: Number(seatCapacity),
-        seatsSold: 0,
-        eventStartAt: eventStartAt.toISOString(),
-        registrationDeadline: registrationDeadline.toISOString(),
-        address: address.trim(),
-        ...(category ? { keywords: [category] } : {}),
-        userCategory: user.accountType,
-      });
-
-      await clearDraft();
-      Alert.alert("Published", "Your event is live!", [
-        { text: "OK", onPress: () => router.replace("/(tabs)/events") },
-      ]);
-    } catch (err) {
-      if (err instanceof ModerationBlockedError) {
-        setModFeedback(err.feedback);
-        setError(err.message);
-      } else {
-        setError(err instanceof Error ? err.message : "Publish failed");
-      }
-    } finally {
-      setSubmitting(false);
-    }
-  }
+  const access = statusQuery.data;
+  const applications = access?.applications || [];
 
   return (
-    <KeyboardAvoidingView
+    <ScrollView
       className="flex-1 bg-slate-50 dark:bg-brand-900"
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      contentContainerStyle={{ padding: 16, paddingBottom: 24 + insets.bottom }}
     >
-      <ScrollView
-        contentContainerStyle={{ padding: 16, paddingBottom: 24 + insets.bottom }}
-        keyboardShouldPersistTaps="handled"
-      >
-        {modFeedback ? (
-          <ModerationFeedbackPanel message={error ?? undefined} feedback={modFeedback} />
-        ) : error ? (
-          <AlertBanner message={error} variant="error" />
-        ) : null}
+      <Text className="text-2xl font-bold text-slate-900 dark:text-white">Event proposals</Text>
+      <Text className="text-slate-500 mt-2 mb-6 leading-5">
+        Submit thumbnail and ticket price. Admin approval publishes your event live.
+      </Text>
 
-        <MediaPickButton
-          label="Event banner *"
-          previewUri={imagePreview}
-          uploading={uploading}
-          onPress={pickImage}
-        />
+      <Button
+        title="New proposal"
+        onPress={() => router.push("/profile/uploads/event-organizer-apply")}
+        className="mb-6"
+      />
 
-        <Input label="Title" value={title} onChangeText={setTitle} required />
-        <Input
-          label="Description"
-          value={description}
-          onChangeText={setDescription}
-          multiline
-          numberOfLines={4}
-          style={{ minHeight: 100, textAlignVertical: "top" }}
-          required
-        />
-        <CategorySelect
-          value={category}
-          onChange={setCategory}
-          label="Category (optional)"
-          required={false}
-        />
+      {access?.pendingApplication ? (
+        <Text className="text-xs text-slate-400 mb-6 -mt-4 leading-5">
+          You have proposal(s) under review. You can still submit more events.
+        </Text>
+      ) : null}
 
-        <Input
-          label="Venue address"
-          value={address}
-          onChangeText={setAddress}
-          required
-          placeholder="Event location"
-        />
+      <Text className="text-lg font-semibold text-slate-900 dark:text-white mb-3">History</Text>
 
-        <EventDateTimeField
-          label="Date of event"
-          value={eventStartAt}
-          onChange={setEventStartAt}
-          required
-          minimumDate={new Date()}
-        />
-        <EventDateTimeField
-          label="Last date & time for registration"
-          value={registrationDeadline}
-          onChange={setRegistrationDeadline}
-          required
-          minimumDate={new Date()}
-          maximumDate={eventStartAt ?? undefined}
-        />
-
-        <Input
-          label="Ticket price (₹)"
-          value={price}
-          onChangeText={setPrice}
-          keyboardType="numeric"
-          placeholder="0 for free events"
-          required
-        />
-        <Input
-          label="Seat capacity"
-          value={seatCapacity}
-          onChangeText={setSeatCapacity}
-          keyboardType="numeric"
-          required
-        />
-
-        <Button
-          title={submitting ? "Publishing..." : "Publish event"}
-          onPress={handlePublish}
-          loading={submitting}
-          className="mt-2"
-        />
-      </ScrollView>
-    </KeyboardAvoidingView>
+      {applications.length === 0 ? (
+        <View className="p-8 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+          <Text className="text-center text-slate-500">No event proposals yet.</Text>
+        </View>
+      ) : (
+        applications.map((app) => (
+          <ProposalCard
+            key={app._id}
+            app={app}
+            onEditResubmit={(proposal) =>
+              router.push({
+                pathname: "/profile/uploads/event-organizer-apply",
+                params: { applicationId: proposal._id },
+              })
+            }
+          />
+        ))
+      )}
+    </ScrollView>
   );
 }

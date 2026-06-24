@@ -31,6 +31,7 @@ import {
   fetchGroupMessages,
   addGroupMembers,
   deleteGroupChat,
+  leaveGroupChat,
 } from "@/services/chat.service";
 import { fetchAllUsers } from "@/services/profile.service";
 import { uploadChatMedia } from "@/services/media.service";
@@ -113,35 +114,56 @@ export default function GroupChatScreen() {
   }, [messagesQuery.data, myId]);
 
   useEffect(() => {
+    if (!events || !conversationId) return;
+
+    if (events.type === "group-updated") {
+      const payload = events.payload;
+      if (String(payload.conversationId) !== String(conversationId)) return;
+      if (payload.conversation) {
+        queryClient.setQueryData(
+          CHAT_QUERY_KEYS.group(conversationId),
+          payload.conversation
+        );
+      }
+      return;
+    }
+
+    if (events.type === "group-left" || events.type === "group-dissolved") {
+      const payload = events.payload;
+      if (String(payload.conversationId) !== String(conversationId)) return;
+      router.replace("/(tabs)/network");
+    }
+  }, [events, conversationId, queryClient, router]);
+
+  useEffect(() => {
     if (!events?.payload || !conversationId) return;
-    const msg = events.payload;
+    if (events.type !== "message" && events.type !== "message-sent") return;
+    const msg = events.payload as ChatMessage;
     if (String(msg.conversation) !== String(conversationId)) return;
 
-    if (events.type === "message" || events.type === "message-sent") {
-      setMessages((prev) => {
-        const next = dedupeChatMessages([
-          ...prev.filter(
-            (item) =>
-              !(
-                item.status === "sending" &&
-                senderIdOf(item) === String(myId) &&
-                item.text === msg.text &&
-                !item.media &&
-                senderIdOf(msg) === String(myId)
-              )
-          ),
-          {
-            ...msg,
-            status: senderIdOf(msg) === String(myId) ? ("sent" as const) : undefined,
-          },
-        ]);
-        return next;
+    setMessages((prev) => {
+      const next = dedupeChatMessages([
+        ...prev.filter(
+          (item) =>
+            !(
+              item.status === "sending" &&
+              senderIdOf(item) === String(myId) &&
+              item.text === msg.text &&
+              !item.media &&
+              senderIdOf(msg) === String(myId)
+            )
+        ),
+        {
+          ...msg,
+          status: senderIdOf(msg) === String(myId) ? ("sent" as const) : undefined,
+        },
+      ]);
+      return next;
+    });
+    if (myId) {
+      queryClient.invalidateQueries({
+        queryKey: CHAT_QUERY_KEYS.conversations(myId),
       });
-      if (myId) {
-        queryClient.invalidateQueries({
-          queryKey: CHAT_QUERY_KEYS.conversations(myId),
-        });
-      }
     }
   }, [events, conversationId, myId, queryClient]);
 
@@ -315,6 +337,33 @@ export default function GroupChatScreen() {
     setMenuOpen(false);
   };
 
+  const handleLeaveGroup = () => {
+    Alert.alert(
+      "Leave group",
+      "You will no longer receive messages from this group.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Leave",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              const result = await leaveGroupChat(conversationId!);
+              Alert.alert("Left group", result.message || "You left the group");
+              router.replace("/(tabs)/network");
+            } catch (err) {
+              Alert.alert(
+                "Could not leave",
+                err instanceof Error ? err.message : "Please try again"
+              );
+            }
+          },
+        },
+      ]
+    );
+    setMenuOpen(false);
+  };
+
   const handleAddMembers = async () => {
     if (!selectedMembers.length) return;
     setAddingMembers(true);
@@ -466,6 +515,13 @@ export default function GroupChatScreen() {
                 </Pressable>
               </>
             ) : null}
+            <Pressable
+              onPress={handleLeaveGroup}
+              className="flex-row items-center gap-3 px-4 py-3.5 border-t border-slate-100 dark:border-slate-700"
+            >
+              <Ionicons name="log-out-outline" size={18} color="#64748b" />
+              <Text className="text-slate-900 dark:text-white">Leave group</Text>
+            </Pressable>
           </View>
         </Pressable>
       </Modal>

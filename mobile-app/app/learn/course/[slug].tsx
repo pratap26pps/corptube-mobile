@@ -26,6 +26,7 @@ import { SkillReviewsSection } from "@/components/learn/SkillReviewsSection";
 import { Button } from "@/components/ui/Button";
 import { AlertBanner } from "@/components/ui/AlertBanner";
 import { useAuth } from "@/hooks/useAuth";
+import { submitPracticeQuiz } from "@/services/learning.service";
 import type { QuizQuestion } from "@/types/learn";
 import { getEnrollmentProgress } from "@/types/learn";
 import { HUB_TABS } from "@/constants/learn";
@@ -47,6 +48,8 @@ export default function CourseHubScreen() {
     activeLesson,
     setActiveLesson,
     isEnrolled,
+    isInstructor,
+    canUseHub,
     isLoading,
     error,
     enrollMutation,
@@ -69,18 +72,20 @@ export default function CourseHubScreen() {
     try {
       const pack = await handleStartPractice();
       const questions = (pack?.questions ?? []) as QuizQuestion[];
-      if (questions.length === 0) {
-        setPracticeQuestions([
-          {
-            _id: "demo-1",
-            question: "What is the main goal of this course?",
-            options: ["Learn fundamentals", "Skip lessons", "Only watch live", "None"],
-            correctIndex: 0,
-          },
-        ]);
-      } else {
-        setPracticeQuestions(questions);
-      }
+      setPracticeQuestions(questions.length ? questions : []);
+    } catch {
+      setPracticeQuestions([]);
+    } finally {
+      setPracticeLoading(false);
+    }
+  }
+
+  async function onContinueQuiz() {
+    setPracticeLoading(true);
+    try {
+      const pack = await handleStartPractice();
+      const questions = (pack?.questions ?? []) as QuizQuestion[];
+      setPracticeQuestions(questions.length ? questions : []);
     } finally {
       setPracticeLoading(false);
     }
@@ -115,15 +120,8 @@ export default function CourseHubScreen() {
   const skillId = program.skillId
     ? String(program.skillId)
     : null;
-  const isInstructor = Boolean(
-    user &&
-      String(program.instructorId?._id ?? program.instructorId) ===
-        String(user._id ?? user.id)
-  );
-  const hubTabs = isEnrolled
-    ? HUB_TABS
-    : HUB_TABS.filter((t) => t.id === "learn" || t.id === "reviews");
-  const showHubTabs = isEnrolled || Boolean(skillId);
+  const hubTabs = HUB_TABS;
+  const showHubTabs = canUseHub || Boolean(skillId);
 
   useEffect(() => {
     if (tab === "reviews" && skillId) {
@@ -179,7 +177,14 @@ export default function CourseHubScreen() {
                   {program.description}
                 </Text>
               ) : null}
-              {isEnrolled ? (
+              {isInstructor && !isEnrolled ? (
+                <View className="mt-3 self-start rounded-full bg-brand-50 dark:bg-brand-900/30 px-3 py-1">
+                  <Text className="text-xs font-medium text-brand-600 dark:text-brand-300">
+                    Instructor view — all hub features unlocked
+                  </Text>
+                </View>
+              ) : null}
+              {canUseHub ? (
                 <View className="mt-4">
                   <View className="flex-row items-center gap-4">
                     <ProgressRing percent={progress} label="Progress" />
@@ -210,9 +215,9 @@ export default function CourseHubScreen() {
                     </Pressable>
                   ) : null}
                 </View>
-              ) : (
+              ) : !isInstructor ? (
                 <View className="mt-4">
-                  {!isEnrolled && skillId ? (
+                  {!canUseHub && skillId ? (
                     <View className="mb-4">
                       <StarRating
                         value={program.averageRating ?? program.rating ?? 0}
@@ -245,7 +250,7 @@ export default function CourseHubScreen() {
                     </Text>
                   ) : null}
                 </View>
-              )}
+              ) : null}
             </View>
           </View>
 
@@ -262,33 +267,73 @@ export default function CourseHubScreen() {
                 onCompleteLesson={(lessonId) => {
                   if (isEnrolled) completeMutation.mutate(lessonId);
                 }}
-                onAskTutor={isEnrolled ? handleAskTutor : async () => undefined}
+                onAskTutor={canUseHub ? handleAskTutor : async () => undefined}
                 completing={completeMutation.isPending}
-                isPreviewMode={!isEnrolled}
+                isPreviewMode={!canUseHub}
               />
             ) : null}
-            {isEnrolled && activeTab === "live" ? (
-              <LiveClassesPanel classes={liveClasses} />
+            {activeTab === "live" ? (
+              canUseHub ? (
+                <LiveClassesPanel classes={liveClasses} />
+              ) : (
+                <View className="px-4 py-6">
+                  <Text className="text-sm text-slate-500">
+                    Enroll in this program to access live classes.
+                  </Text>
+                </View>
+              )
             ) : null}
-            {isEnrolled && activeTab === "doubts" ? (
+            {activeTab === "doubts" ? (
+              canUseHub ? (
               <DoubtsTabPanel
                 doubts={doubts}
                 onAsk={handleAskDoubt}
                 onAiHint={handleAiHint}
                 loading={doubtsLoading}
               />
+              ) : (
+                <View className="px-4 py-6">
+                  <Text className="text-sm text-slate-500">
+                    Enroll to ask doubts and get AI hints.
+                  </Text>
+                </View>
+              )
             ) : null}
-            {isEnrolled && activeTab === "assignments" ? (
-              <AssignmentsPanel assignments={assignments} />
+            {activeTab === "assignments" ? (
+              canUseHub ? (
+                <AssignmentsPanel assignments={assignments} />
+              ) : (
+                <View className="px-4 py-6">
+                  <Text className="text-sm text-slate-500">
+                    Enroll to view and submit assignments.
+                  </Text>
+                </View>
+              )
             ) : null}
-            {isEnrolled && activeTab === "practice" ? (
-              <PracticePanel onStartQuiz={onStartQuiz} loading={practiceLoading} />
+            {activeTab === "practice" ? (
+              canUseHub ? (
+                <PracticePanel onStartQuiz={onStartQuiz} loading={practiceLoading} />
+              ) : (
+                <View className="px-4 py-6">
+                  <Text className="text-sm text-slate-500">
+                    Enroll to start practice quizzes.
+                  </Text>
+                </View>
+              )
             ) : null}
-            {isEnrolled && activeTab === "community" ? (
+            {activeTab === "community" ? (
+              canUseHub ? (
               <CommunityTabPanel
                 discussions={discussions}
                 onPost={handlePostDiscussion}
               />
+              ) : (
+                <View className="px-4 py-6">
+                  <Text className="text-sm text-slate-500">
+                    Enroll to join the learner community.
+                  </Text>
+                </View>
+              )
             ) : null}
             {activeTab === "reviews" ? (
               skillId ? (
@@ -315,10 +360,12 @@ export default function CourseHubScreen() {
       </View>
 
       <Modal visible={!!practiceQuestions} animationType="slide" statusBarTranslucent>
-        {practiceQuestions ? (
+        {practiceQuestions && practiceQuestions.length > 0 && program ? (
           <PracticeQuizPanel
             questions={practiceQuestions}
             onClose={() => setPracticeQuestions(null)}
+            onContinue={onContinueQuiz}
+            onSubmit={(answers) => submitPracticeQuiz(program._id, answers)}
           />
         ) : null}
       </Modal>

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -30,6 +30,7 @@ import {
 import { isUserInList, sameUserId } from "@/utils/interactions";
 import { ReportContentSheet } from "@/components/moderation/ReportContentSheet";
 import { AlertBanner } from "@/components/ui/AlertBanner";
+import { ShareToFriendsModal } from "@/components/share/ShareToFriendsModal";
 import type { PostComment, FeedItem } from "@/types/feed";
 
 export default function PostDetailScreen() {
@@ -41,6 +42,7 @@ export default function PostDetailScreen() {
   const scrollRef = useRef<ScrollView>(null);
   const cardYRef = useRef(0);
   const commentsInCardYRef = useRef(0);
+  const [shareOpen, setShareOpen] = useState(false);
 
   const { data: post, isLoading, error } = useQuery({
     queryKey: FEED_QUERY_KEYS.postDetail(id ?? ""),
@@ -254,6 +256,16 @@ export default function PostDetailScreen() {
             </Pressable>
 
             <Pressable
+              onPress={() => setShareOpen(true)}
+              className="flex-row items-center"
+              accessibilityRole="button"
+              accessibilityLabel="Share with friend"
+            >
+              <Ionicons name="share-social-outline" size={22} color="#64748B" />
+              <Text className="ml-2 text-slate-700 dark:text-slate-300">Share</Text>
+            </Pressable>
+
+            <Pressable
               onPress={() => handleSave(post)}
               className="flex-row items-center"
               accessibilityRole="button"
@@ -300,6 +312,21 @@ export default function PostDetailScreen() {
 
         <View className="h-8" />
       </ScrollView>
+
+      {post ? (
+        <ShareToFriendsModal
+          visible={shareOpen}
+          onClose={() => setShareOpen(false)}
+          shareText={`Shared a ${contentType}: ${post.title || post.description?.slice(0, 40) || "post"}`}
+          mediaPayload={{
+            postId: post._id,
+            title: post.title || post.heading || "Shared post",
+            imageUrl: post.imageUrl || post.thumbnailUrl || null,
+            videoUrl: post.videoUrl || null,
+          }}
+          mediaType="post"
+        />
+      ) : null}
     </View>
   );
 }

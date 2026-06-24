@@ -18,6 +18,7 @@ import { Avatar } from "@/components/feed/Avatar";
 import { StatCard } from "@/components/profile/StatCard";
 import { Button } from "@/components/ui/Button";
 import { AlertBanner } from "@/components/ui/AlertBanner";
+import { ProfilePhotoModal } from "@/components/profile/ProfilePhotoModal";
 import { fetchUserById, toggleSupport } from "@/services/profile.service";
 import { PROFILE_QUERY_KEYS } from "@/constants/profile";
 
@@ -28,6 +29,7 @@ export default function UserProfileScreen() {
   const dispatch = useAppDispatch();
   const queryClient = useQueryClient();
   const [supportError, setSupportError] = useState<string | null>(null);
+  const [showPhotoModal, setShowPhotoModal] = useState(false);
 
   const profileQuery = useQuery({
     queryKey: PROFILE_QUERY_KEYS.user(id ?? ""),
@@ -93,7 +95,12 @@ export default function UserProfileScreen() {
       >
         <View className="bg-brand-500 h-24" />
         <View className="px-4 -mt-12 items-center pb-8">
-          <Avatar uri={profile.profilePhoto} name={profile.fullName} size={88} />
+          <Pressable
+            onPress={() => setShowPhotoModal(true)}
+            accessibilityLabel={`View ${profile.fullName} photo`}
+          >
+            <Avatar uri={profile.profilePhoto} name={profile.fullName} size={88} />
+          </Pressable>
           <Text className="text-2xl font-bold text-slate-900 dark:text-white mt-3">
             {profile.fullName}
           </Text>
@@ -139,6 +146,12 @@ export default function UserProfileScreen() {
           ) : null}
         </View>
       </ScrollView>
+      <ProfilePhotoModal
+        visible={showPhotoModal}
+        uri={profile.profilePhoto}
+        name={profile.fullName}
+        onClose={() => setShowPhotoModal(false)}
+      />
     </>
   );
 }

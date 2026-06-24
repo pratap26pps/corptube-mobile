@@ -5,7 +5,7 @@ import { useEvent, useEventListener } from "expo";
 import { LESSON_VIDEO_COMPLETE_RATIO } from "@/constants/learn";
 
 interface InlineVideoPlayerProps {
-  uri: string;
+  uri: string | { uri: string; headers?: Record<string, string> };
   height?: number;
   allowsPictureInPicture?: boolean;
   onWatchThresholdReached?: () => void;
@@ -20,12 +20,18 @@ export function InlineVideoPlayer({
   watchThresholdDisabled = false,
 }: InlineVideoPlayerProps) {
   const firedRef = useRef(false);
+  const source =
+    typeof uri === "string"
+      ? uri
+      : uri.headers
+        ? { uri: uri.uri, headers: uri.headers }
+        : uri.uri;
 
   useEffect(() => {
     firedRef.current = false;
-  }, [uri]);
+  }, [typeof uri === "string" ? uri : uri.uri]);
 
-  const player = useVideoPlayer(uri, (p) => {
+  const player = useVideoPlayer(source, (p) => {
     p.loop = false;
     p.timeUpdateEventInterval = 1;
   });

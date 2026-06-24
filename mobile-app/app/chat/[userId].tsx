@@ -8,6 +8,7 @@ import {
   Keyboard,
   Platform,
   Alert,
+  Pressable,
 } from "react-native";
 import { useLocalSearchParams, Stack, useRouter } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -21,7 +22,7 @@ import {
   ChatMediaViewer,
   useChatMediaViewer,
 } from "@/components/chat/ChatMediaViewer";
-import { fetchChatMessages } from "@/services/chat.service";
+import { fetchChatMessages, clearChatMessages } from "@/services/chat.service";
 import { uploadChatMedia } from "@/services/media.service";
 import { fetchUserById } from "@/services/profile.service";
 import { CHAT_QUERY_KEYS } from "@/constants/chat";
@@ -374,6 +375,32 @@ export default function ChatScreen() {
 
   const partner = partnerQuery.data;
 
+  const handleClearChat = useCallback(() => {
+    if (!partnerId) return;
+    Alert.alert(
+      "Clear chat",
+      "Delete all messages in this conversation? This cannot be undone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Clear",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await clearChatMessages(partnerId);
+              setMessages([]);
+              queryClient.invalidateQueries({
+                queryKey: CHAT_QUERY_KEYS.messages(partnerId),
+              });
+            } catch {
+              Alert.alert("Error", "Could not clear chat.");
+            }
+          },
+        },
+      ]
+    );
+  }, [partnerId, queryClient]);
+
   return (
     <>
       <Stack.Screen
@@ -381,6 +408,11 @@ export default function ChatScreen() {
           headerShown: true,
           title: partner?.fullName ?? "Chat",
           headerBackTitle: "Back",
+          headerRight: () => (
+            <Pressable onPress={handleClearChat} hitSlop={12} className="mr-2 px-2 py-1">
+              <Text className="text-red-500 text-sm font-medium">Clear</Text>
+            </Pressable>
+          ),
         }}
       />
       <KeyboardAvoidingView
